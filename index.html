@@ -295,6 +295,18 @@
                 <button class="cyber-button" id="exportCsvBtn" style="background: var(--accent-primary); color: white;">📊 EXPORT CSV</button>
             </div>
 
+            
+            <button class="cyber-button" id="shareBtn" style="background: var(--main-black); color: var(--accent-secondary); margin-top: 12px;">🔗 SHARE TEMPLATE</button>
+            <div id="shareBox" style="display:none; margin-top:14px; border:3px solid var(--main-black); background:#f4f4f4; padding:14px;">
+                <div style="font-family:var(--font-mono);font-size:0.75rem;font-weight:bold;margin-bottom:8px;">📋 SHARE LINK — kirim ke orang lain:</div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input id="shareUrl" type="text" readonly style="flex:1;min-width:0;padding:10px;border:2px solid var(--main-black);font-family:var(--font-mono);font-size:0.78rem;background:#fff;cursor:pointer;" onclick="this.select()">
+                    <button id="copyLinkBtn" style="background:var(--accent-secondary);border:2px solid var(--main-black);padding:10px 16px;font-weight:bold;cursor:pointer;font-family:var(--font-mono);white-space:nowrap;">COPY</button>
+                </div>
+                <div id="copyFeedback" style="font-family:var(--font-mono);font-size:0.72rem;margin-top:6px;color:green;display:none;">✔ Link berhasil di-copy!</div>
+                <div style="font-family:var(--font-mono);font-size:0.7rem;margin-top:8px;color:#666;">⚠ Data match (posisi & kill) tidak ikut di-share — hanya template.</div>
+            </div>
+
             <div id="resultsArea" style="margin-top: 30px;"></div>
         </div>
     </div>
@@ -755,9 +767,46 @@
         document.body.removeChild(link);
     }
 
+
+    /* ─── SHARE TEMPLATE ─── */
+    function generateShareLink() {
+        const template = {
+            v: 1,
+            eventName: document.getElementById('eventName').value || '',
+            eventDate: document.getElementById('eventDate').value || '',
+            organizer: document.getElementById('organizer').value || '',
+            creator:   document.getElementById('creator').value   || '',
+            teams,
+            matchCount,
+            pointSettings
+        };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(template))));
+        const url = window.location.href.split('?')[0] + '?tpl=' + encoded;
+        return url;
+    }
+
+    function loadFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const tpl = params.get('tpl');
+        if (!tpl) return false;
+        try {
+            const data = JSON.parse(decodeURIComponent(escape(atob(tpl))));
+            if (data.v !== 1) return false;
+            document.getElementById('eventName').value = data.eventName || '';
+            document.getElementById('eventDate').value = data.eventDate || '';
+            document.getElementById('organizer').value = data.organizer || '';
+            document.getElementById('creator').value   = data.creator   || '';
+            if (data.teams && data.teams.length) teams = data.teams;
+            if (data.matchCount) { matchCount = data.matchCount; document.getElementById('matchCount').value = data.matchCount; }
+            if (data.pointSettings) pointSettings = data.pointSettings;
+            return true;
+        } catch(e) { return false; }
+    }
+
     /* ─── INIT ─── */
     window.addEventListener('load', function () {
-        loadFromStorage();
+        const loadedFromUrl = loadFromUrl();
+        if (!loadedFromUrl) loadFromStorage();
         renderPointPanel();
         renderTeams();
         renderMatchTables();
@@ -785,6 +834,31 @@
         });
 
         document.getElementById('exportCsvBtn').addEventListener('click', exportToCsv);
+
+        document.getElementById('shareBtn').addEventListener('click', function () {
+            const box = document.getElementById('shareBox');
+            const url = generateShareLink();
+            document.getElementById('shareUrl').value = url;
+            box.style.display = box.style.display === 'none' ? 'block' : 'none';
+            document.getElementById('copyFeedback').style.display = 'none';
+        });
+
+        document.getElementById('copyLinkBtn').addEventListener('click', function () {
+            const input = document.getElementById('shareUrl');
+            input.select();
+            navigator.clipboard.writeText(input.value).then(() => {
+                const fb = document.getElementById('copyFeedback');
+                fb.style.display = 'block';
+                setTimeout(() => { fb.style.display = 'none'; }, 2500);
+            }).catch(() => {
+                document.execCommand('copy');
+                const fb = document.getElementById('copyFeedback');
+                fb.style.display = 'block';
+                setTimeout(() => { fb.style.display = 'none'; }, 2500);
+            });
+        });
+
+
 
         ['eventName','eventDate','organizer','creator'].forEach(id => {
             document.getElementById(id).addEventListener('input', saveToStorage);
